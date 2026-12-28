@@ -16,6 +16,9 @@ from app.providers.protocols import (
     WebSearchProvider,
 )
 from app.providers.tavily import TavilySearchProvider
+from app.rag.embeddings import GeminiEmbeddingProvider
+from app.rag.retriever import SupabaseDocumentRetriever
+from app.repositories.supabase_repo import SupabaseRepository
 from app.schemas.research import ProgressEvent, ResearchRequest, ResearchResponse
 
 logger = logging.getLogger("researchpilot.services.research")
@@ -39,12 +42,19 @@ class ResearchService:
 
     def _resolve_providers(
         self, mode: str
-    ) -> tuple[StructuredLLMProvider, WebSearchProvider | None]:
+    ) -> tuple[StructuredLLMProvider, WebSearchProvider | None, DocumentRetrieverProvider | None]:
         llm = self._llm if self._llm is not None else GeminiLLMProvider(self._settings)
         web_search = self._web_search
         if mode in ("web", "combined") and web_search is None:
             web_search = TavilySearchProvider(self._settings)
-        return llm, web_search
+        doc_retriever = self._document_retriever
+        if mode in ("document", "combined") and doc_retriever is None:
+            if self._settings.is_supabase_configured and self._settings.is_gemini_configured:
+                doc_retriever = SupabaseDocumentRetriever(
+                    repo=SupabaseRepository(self._settings),
+                    embeddings=GeminiEmbeddingProvider(self._settings),
+                )
+        return llm, web_search, doc_retriever
 
     def _initial_state(
         self, request: ResearchRequest, user_id: str | None = None
@@ -84,11 +94,11 @@ class ResearchService:
         self, request: ResearchRequest, *, user_id: str | None = None
     ) -> ResearchResponse:
         """Execute the full LangGraph research workflow with a bounded total timeout."""
-        llm, web_search = self._resolve_providers(request.mode)
+        llm, web_search, doc_retriever = self._resolve_providers(request.mode)
         graph = build_research_graph(
             llm=llm,
             web_search=web_search,
-            document_retriever=self._document_retriever,
+            document_retriever=doc_retriever,
         )
         initial_state = self._initial_state(request, user_id=user_id)
         recursion_limit = max(12, (self._settings.max_retrieval_retries + 2) * 5)
@@ -109,7 +119,7 @@ class ResearchService:
     ) -> AsyncIterator[str]:
         """Yield Server-Sent Events directly from real LangGraph node updates."""
         try:
-            llm, web_search = self._resolve_providers(request.mode)
+            llm, web_search, doc_retriever = self._resolve_providers(request.mode)
         except ProviderConfigurationError as exc:
             yield _format_sse("error", {"detail": str(exc)})
             return
@@ -117,7 +127,7 @@ class ResearchService:
         graph = build_research_graph(
             llm=llm,
             web_search=web_search,
-            document_retriever=self._document_retriever,
+            document_retriever=doc_retriever,
         )
         state: ResearchState = self._initial_state(request, user_id=user_id)
         emitted_events = 0
