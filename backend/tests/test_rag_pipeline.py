@@ -9,7 +9,7 @@ import io
 import math
 from typing import Any, TypeVar
 
-import fitz  # PyMuPDF
+import pymupdf
 import pytest
 from docx import Document as DocxDocument
 from fastapi.testclient import TestClient
@@ -37,7 +37,7 @@ TModel = TypeVar("TModel", bound=BaseModel)
 
 
 def _make_sample_pdf_bytes() -> bytes:
-    doc = fitz.open()
+    doc = pymupdf.open()
     p1 = doc.new_page()
     p1.insert_text((72, 72), "Page One: Hybrid RAG combines vector similarity with PostgreSQL full-text search.")
     p2 = doc.new_page()
@@ -103,7 +103,7 @@ def test_extraction_validation_errors() -> None:
         extract_document(filename="big.txt", data=b"a" * 2048, max_size_bytes=1024)
 
     # Blank PDF with zero extractable text
-    blank_doc = fitz.open()
+    blank_doc = pymupdf.open()
     blank_doc.new_page()
     blank_bytes = blank_doc.tobytes()
     blank_doc.close()

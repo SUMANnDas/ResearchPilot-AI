@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-import fitz  # PyMuPDF
+import pymupdf
 from docx import Document as DocxDocument
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt"}
@@ -69,7 +69,7 @@ def validate_upload(
 
 def _extract_pdf(data: bytes) -> tuple[list[ExtractedPage], int]:
     try:
-        doc = fitz.open(stream=data, filetype="pdf")
+        doc = pymupdf.open(stream=data, filetype="pdf")
     except Exception as exc:
         raise DocumentValidationError("Unable to read PDF file. It may be corrupted or encrypted.") from exc
 

@@ -4,30 +4,42 @@ Last Updated: 2026-12-28
 
 ## Current Phase
 
-**Phase 6 — Public Deployment Preparation** (Complete) → Ready for **Phase 7 — Final Validation & MVP Release** (requires cloud credentials to run live E2E)
+**Phase 7 — Final Validation & MVP Release** (Local Validation Complete — Ready for Cloud Credentials & Vercel Deploy)
 
-## Completed Features
+## Completed Phases (All 7 Implemented)
 
 - **Phase 1 — Project Initialization:** Monorepo, FastAPI core, Next.js 16.5.3 + Tailwind v4, docs.
-- **Phase 2 — AI Research Engine:** Gemini & Tavily providers, LangGraph 5-agent `StateGraph`, conditional retry loop (max 2 retries), untrusted-source delimiters, citation ID validation/stripping, body-only grounding metrics, SSE streaming.
-- **Phase 3 — Document Intelligence & Hybrid RAG:** PyMuPDF / `python-docx` / TXT extraction, configurable chunker (`800`/`100`), `gemini-embedding-001` (`768` dims + L2 normalization), pgvector + FTS migration (`001_initial_schema.sql`), RRF fusion (`k=60`), ingestion rollback cleanup, document endpoints.
+- **Phase 2 — AI Research Engine:** Gemini & Tavily providers, LangGraph 5-agent `StateGraph`, conditional retry loop (max 2 retries), untrusted-source delimiters, citation validation/stripping, body-only grounding metrics, SSE streaming.
+- **Phase 3 — Document Intelligence & Hybrid RAG:** PyMuPDF (`import pymupdf`, deprecation-free) / `python-docx` / TXT extraction, configurable chunker (`800`/`100`), `gemini-embedding-001` (`768` dims + L2 normalization), pgvector + FTS migration (`001_initial_schema.sql`), RRF fusion (`k=60`), ingestion rollback cleanup, document endpoints.
 - **Phase 4 — Authentication & Persistent Storage:** ReportLab PDF export, `@supabase/supabase-js` + `@supabase/ssr`, atomic `consume_research_quota` RPC (`002_atomic_usage_rpc.sql`), protected research/document/account endpoints, ownership checks (`403`), quota checks (`429`), follow-up Q&A.
 - **Phase 5 — Professional Frontend:** Landing page, Supabase Auth flows (`/login`, `/signup`, `/verify-email`, `/forgot-password`, `/reset-password`, `/auth/callback`), responsive SaaS shell with mobile drawer, `/dashboard`, `/research`, `/documents`, `/history`, `/settings`, XSS-safe Markdown renderer with interactive `[W*]`/`[D*]` citation badges.
-- **Phase 6 — Public Deployment Preparation:**
-  - Split `pytest` into `backend/requirements-dev.txt` to keep Vercel Python production bundle lean (`backend/requirements.txt`).
-  - Configured `maxDuration: 60` in `backend/vercel.json`.
-  - Added HTTP security headers middleware in `backend/app/main.py` and security headers (`HSTS`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) in `frontend/next.config.ts`.
-  - Added `frontend/.env.local.example` listing only public `NEXT_PUBLIC_*` vars.
-  - Completed secrets & serverless safety audit (0 secret refs in `frontend/`, 0 local disk/SQLite writes, only `.env.example` tracked).
-  - Finalized step-by-step Supabase + dual-project Vercel guide and post-deployment smoke checklist in `docs/DEPLOYMENT.md`.
-  - Verification: `20 passed` backend pytest; frontend `eslint` (0 errors/warnings) and `next build` (all 13 routes green).
+- **Phase 6 — Public Deployment Preparation:** Lean `backend/requirements.txt` (dev `pytest` split to `requirements-dev.txt`), `maxDuration: 60` in `backend/vercel.json`, HTTP security headers in both FastAPI & Next.js, `frontend/.env.local.example`, finalized `docs/DEPLOYMENT.md`.
+- **Phase 7 — Local Validation Complete:**
+  - Replaced deprecated `import fitz` with `import pymupdf` in `backend/app/rag/extraction.py` and `backend/tests/test_rag_pipeline.py`.
+  - Backend pytest: **20 passed** (zero warnings).
+  - Live Uvicorn probe: `GET /api/v1/health` `200 OK`, security headers verified, all 5 protected endpoints return `401` unauthenticated, CORS allows `http://localhost:3000` (`200`) and blocks `https://evil.example` (`400`).
+  - Live Next.js production server probe: all 11 UI routes return `200 OK` with all 5 security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`, `HSTS`, `Permissions-Policy`).
+  - Frontend ESLint (`0` errors/warnings) & production build (`13` routes) verified.
+  - Secrets & serverless safety audit passed (`0` backend secrets in `frontend/`, `0` local disk/SQLite writes).
 
-## Pending External Configuration (Required for Phase 7 Live E2E & Release)
+## Pending Cloud-Only Validation (Requires Live Credentials)
 
-- Create Supabase project, run `001_initial_schema.sql` and `002_atomic_usage_rpc.sql`, create private `research-documents` bucket, configure Auth Redirect URLs (and optional Google OAuth).
-- Set `backend/.env` / Vercel Backend Env Vars (`GEMINI_API_KEY`, `TAVILY_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`).
-- Set `frontend/.env.local` / Vercel Frontend Env Vars (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`).
+Live tests below cannot execute until `backend/.env`, `frontend/.env.local`, and Supabase migrations are configured (or deployed to Vercel following `docs/DEPLOYMENT.md`):
 
-## Next Recommended Task
+- [ ] Real Supabase signup → email verification → `/dashboard` redirect & session persistence across refresh
+- [ ] Optional Google OAuth login and header display name/initials rendering
+- [ ] Live Web Research run (`GEMINI_API_KEY` + `TAVILY_API_KEY`) with `W1..Wn` citations & History persistence
+- [ ] Live PDF upload (≤ 3 MB) → pgvector embedding indexing → Document & Combined research citing `D1` with page numbers
+- [ ] Live ReportLab PDF download from a persisted session
+- [ ] Live 4th daily research request returning HTTP `429`
+- [ ] Visual check on physical/emulated mobile viewport after deployment
 
-Push repository to GitHub, deploy Supabase + Vercel following `docs/DEPLOYMENT.md`, and complete the **Phase 7** live end-to-end validation checklist before sharing publicly.
+## Backlog (Post-v1.0 MVP)
+
+- Cross-encoder reranking
+- Research report comparison
+- Academic paper retrieval connectors
+- Multi-model support
+- RAGAS evaluation suite & LangSmith observability
+- Document retry endpoint for failed uploads
+- Collaborative workspaces & multilingual research
