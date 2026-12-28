@@ -4,51 +4,43 @@ Last Updated: 2026-12-28
 
 ## Current Phase
 
-**Live Cloud Integration — Step 1 of 6: Supabase Configuration** (In Progress)
+**Live Cloud Integration — Step 1 of 6: Supabase Configuration** (DB, Storage, RLS, Grants, Auth URLs & Live Backend Connectivity **Verified**; interactive browser signup/email verification test awaits user-approved test email)
 
-All 7 implementation phases and local automated validation are complete (`921c767`). Now proceeding incrementally through live cloud integration before Vercel deployment:
-
-1. **Supabase** (DB migrations, private Storage bucket, Auth redirects, env vars) — **In Progress**
-2. **Gemini API** integration — Pending
+1. **Supabase** (project, migrations `001`–`003`, private Storage bucket, Auth redirects, local env, live DB/RPC/Storage/RLS/JWT tests) — **Verified**
+2. **Gemini API** integration — Next
 3. **Tavily API** integration — Pending
 4. **Live end-to-end research validation** (real sources, citations, execution timings vs timeout) — Pending
 5. **GitHub preparation** — Pending
 6. **Vercel deployment** — Pending
 
-## Completed Phases (All 7 Implemented)
+## Live Supabase Verification Summary (2026-12-28)
 
-- **Phase 1 — Project Initialization:** Monorepo, FastAPI core, Next.js 16.5.3 + Tailwind v4, docs.
-- **Phase 2 — AI Research Engine:** Gemini & Tavily providers, LangGraph 5-agent `StateGraph`, conditional retry loop (max 2 retries), untrusted-source delimiters, citation validation/stripping, body-only grounding metrics, SSE streaming.
-- **Phase 3 — Document Intelligence & Hybrid RAG:** PyMuPDF (`import pymupdf`, deprecation-free) / `python-docx` / TXT extraction, configurable chunker (`800`/`100`), `gemini-embedding-001` (`768` dims + L2 normalization), pgvector + FTS migration (`001_initial_schema.sql`), RRF fusion (`k=60`), ingestion rollback cleanup, document endpoints.
-- **Phase 4 — Authentication & Persistent Storage:** ReportLab PDF export, `@supabase/supabase-js` + `@supabase/ssr`, atomic `consume_research_quota` RPC (`002_atomic_usage_rpc.sql`), protected research/document/account endpoints, ownership checks (`403`), quota checks (`429`), follow-up Q&A.
-- **Phase 5 — Professional Frontend:** Landing page, Supabase Auth flows (`/login`, `/signup`, `/verify-email`, `/forgot-password`, `/reset-password`, `/auth/callback`), responsive SaaS shell with mobile drawer, `/dashboard`, `/research`, `/documents`, `/history`, `/settings`, XSS-safe Markdown renderer with interactive `[W*]`/`[D*]` citation badges.
-- **Phase 6 — Public Deployment Preparation:** Lean `backend/requirements.txt` (dev `pytest` split to `requirements-dev.txt`), `maxDuration: 60` in `backend/vercel.json`, HTTP security headers in both FastAPI & Next.js, `frontend/.env.local.example`, finalized `docs/DEPLOYMENT.md`.
-- **Phase 7 — Local Validation Complete:**
-  - Replaced deprecated `import fitz` with `import pymupdf` in `backend/app/rag/extraction.py` and `backend/tests/test_rag_pipeline.py`.
-  - Backend pytest: **20 passed** (zero warnings).
-  - Live Uvicorn probe: `GET /api/v1/health` `200 OK`, security headers verified, all 5 protected endpoints return `401` unauthenticated, CORS allows `http://localhost:3000` (`200`) and blocks `https://evil.example` (`400`).
-  - Live Next.js production server probe: all 11 UI routes return `200 OK` with all 5 security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`, `HSTS`, `Permissions-Policy`).
-  - Frontend ESLint (`0` errors/warnings) & production build (`13` routes) verified.
-  - Secrets & serverless safety audit passed (`0` backend secrets in `frontend/`, `0` local disk/SQLite writes).
+- **Project:** `researchpilot-ai` (Organization: `ResearchPilot`, Region: `ap-south-1` Mumbai, Plan: `FREE`)
+- **Project URL:** `https://eqlmqzygogguejkneksj.supabase.co`
+- **Migrations applied cleanly:**
+  - `supabase/migrations/001_initial_schema.sql`
+  - `supabase/migrations/002_atomic_usage_rpc.sql`
+  - `supabase/migrations/003_api_grants.sql` *(added after live test caught hardened default public-schema ACLs on new Supabase projects)*
+- **Schema verified (22/22 checks):**
+  - Extensions: `vector` (`0.8.2`), `pgcrypto` (`1.3`)
+  - Embedding dimension: `document_chunks.embedding` = `vector(768)`
+  - All 7 tables exist with `RLS_ON` (`profiles`, `research_sessions`, `documents`, `document_chunks`, `research_reports`, `research_messages`, `usage_tracking`)
+  - All 5 functions/RPCs exist (`handle_new_user`, `set_updated_at`, `match_document_chunks`, `search_document_chunks_fts`, `consume_research_quota`)
+  - All 7 indexes exist (including HNSW cosine and GIN FTS)
+- **Storage:** Private bucket `research-documents` (`public: False`, 5 MB limit, 0 public policies). Live probe uploaded, confirmed unauthenticated public GET returned `400`, and cleaned up the probe object.
+- **Auth settings:** `Site URL` = `http://localhost:3000`, Redirect URL = `http://localhost:3000/auth/callback`, Email provider & `Confirm email` enabled, Google OAuth disabled for now.
+- **API Keys compatibility:** Confirmed Supabase's new **Publishable / Secret** key pair works end-to-end with `supabase-py` `2.34.3` and FastAPI JWT verification.
+- **Least-privilege checks:**
+  - `anon`/publishable key blocked from `documents` (`42501`) and `consume_research_quota` (`42501`).
+  - Live FastAPI `/api/v1/health` → `200 OK` (`supabase: true`, `gemini: false`, `tavily: false`).
+  - Live FastAPI `/api/v1/profile` without token → `401`; with invalid Bearer JWT → `401`.
+- **DX fix:** Updated `backend/app/core/config.py` to resolve `backend/.env` relative to the backend directory rather than cwd.
+- **Automated tests:** Backend `pytest -v`: **20 passed** (zero warnings).
 
-## Pending Cloud-Only Validation (Requires Live Credentials)
+## Remaining Supabase Check
 
-Live tests below cannot execute until `backend/.env`, `frontend/.env.local`, and Supabase migrations are configured (or deployed to Vercel following `docs/DEPLOYMENT.md`):
+- Interactive browser **signup → email verification → `/auth/callback` → `/dashboard` → refresh persistence** test requires a user-approved test email address (no passwords or OTPs requested in chat).
 
-- [ ] Real Supabase signup → email verification → `/dashboard` redirect & session persistence across refresh
-- [ ] Optional Google OAuth login and header display name/initials rendering
-- [ ] Live Web Research run (`GEMINI_API_KEY` + `TAVILY_API_KEY`) with `W1..Wn` citations & History persistence
-- [ ] Live PDF upload (≤ 3 MB) → pgvector embedding indexing → Document & Combined research citing `D1` with page numbers
-- [ ] Live ReportLab PDF download from a persisted session
-- [ ] Live 4th daily research request returning HTTP `429`
-- [ ] Visual check on physical/emulated mobile viewport after deployment
+## Post-v1.0 Backlog
 
-## Backlog (Post-v1.0 MVP)
-
-- Cross-encoder reranking
-- Research report comparison
-- Academic paper retrieval connectors
-- Multi-model support
-- RAGAS evaluation suite & LangSmith observability
-- Document retry endpoint for failed uploads
-- Collaborative workspaces & multilingual research
+- Cross-encoder reranking, report comparison, academic paper connectors, multi-model support, RAGAS evaluation, LangSmith observability, document retry endpoint, collaborative workspaces, multilingual research.

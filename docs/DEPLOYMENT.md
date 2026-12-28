@@ -10,6 +10,7 @@ ResearchPilot AI deploys as **two separate Vercel projects** from the same GitHu
 2. Open **SQL Editor** and run migrations in order:
    - [001_initial_schema.sql](../supabase/migrations/001_initial_schema.sql)
    - [002_atomic_usage_rpc.sql](../supabase/migrations/002_atomic_usage_rpc.sql)
+   - [003_api_grants.sql](../supabase/migrations/003_api_grants.sql) *(explicit least-privilege grants required on newer Supabase projects with hardened default `public` schema ACLs)*
 3. Open **Storage** and create a **private** bucket named `research-documents`.
 4. Open **Authentication → URL Configuration**:
    - **Site URL:** `https://<your-frontend-domain>`

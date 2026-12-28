@@ -38,3 +38,9 @@ npm run dev
 App URL: `http://localhost:3000`
 
 Note: `frontend/.env.local.example` contains **only** `NEXT_PUBLIC_*` variables. Never copy the root `.env.example` or any backend secrets (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `TAVILY_API_KEY`) into `frontend/.env.local`.
+
+Supabase projects using the new **Publishable / Secret keys UI** work directly with this codebase:
+- `SUPABASE_ANON_KEY` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` ← `default` **Publishable key**
+- `SUPABASE_SERVICE_ROLE_KEY` (backend only) ← `default` **Secret key**
+
+The backend loads `backend/.env` by absolute path relative to `app/core/config.py`, so `uvicorn` works reliably whether started from `backend/` or the repo root.
