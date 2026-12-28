@@ -31,10 +31,10 @@ cd backend
 ```powershell
 cd frontend
 npm install
-Copy-Item ..\.env.example .env.local
+Copy-Item .env.local.example .env.local
 npm run dev
 ```
 
 App URL: `http://localhost:3000`
 
-Note: In `frontend/.env.local`, only define `NEXT_PUBLIC_*` variables. Never copy backend secrets into `frontend/.env.local`.
+Note: `frontend/.env.local.example` contains **only** `NEXT_PUBLIC_*` variables. Never copy the root `.env.example` or any backend secrets (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `TAVILY_API_KEY`) into `frontend/.env.local`.
