@@ -12,10 +12,11 @@ from typing import TypeVar
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.api.research import get_research_service
+from app.api.research import get_research_service, get_supabase_repo
 from app.core.config import Settings
 from app.graphs.research_graph import build_research_graph
 from app.main import app
+from app.security.auth import AuthenticatedUser, get_current_user
 from app.schemas.research import (
     EvidenceAnalysis,
     FindingItem,
@@ -234,14 +235,44 @@ def test_langgraph_retry_loop_capped_at_max_retries() -> None:
     assert final_state["report"].title == "Hybrid RAG Accuracy Overview"
 
 
+class _TestNoopRepo:
+    """TEST-ONLY minimal repository satisfying quota & persistence hooks."""
+
+    async def verify_document_ownership(self, *, user_id: str, document_ids: list[str]) -> list[str]:
+        return []
+
+    async def consume_research_quota(self, *, user_id: str, daily_limit: int) -> tuple[bool, int, int]:
+        return True, 1, max(0, daily_limit - 1)
+
+    async def get_session(self, *, session_id: str, user_id: str) -> dict[str, object] | None:
+        return None
+
+    async def create_session(self, **kwargs: object) -> dict[str, object]:
+        return dict(kwargs)
+
+    async def update_session(self, **kwargs: object) -> dict[str, object]:
+        return dict(kwargs)
+
+    async def save_report(self, **kwargs: object) -> dict[str, object]:
+        return dict(kwargs)
+
+    async def add_message(self, **kwargs: object) -> dict[str, object]:
+        return dict(kwargs)
+
+
 def test_research_api_unconfigured_returns_503() -> None:
-    client = TestClient(app)
-    response = client.post(
-        "/api/v1/research/run",
-        json={"query": "What is LangGraph?", "mode": "web"},
-    )
-    assert response.status_code == 503
-    assert "GEMINI_API_KEY" in response.json()["detail"]
+    app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(id="u-test")
+    app.dependency_overrides[get_supabase_repo] = lambda: _TestNoopRepo()
+    try:
+        client = TestClient(app)
+        response = client.post(
+            "/api/v1/research/run",
+            json={"query": "What is LangGraph?", "mode": "web"},
+        )
+        assert response.status_code == 503
+        assert "GEMINI_API_KEY" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_research_api_run_and_stream_with_injected_test_service() -> None:
@@ -252,6 +283,8 @@ def test_research_api_run_and_stream_with_injected_test_service() -> None:
         web_search=_TestFakeWebSearch(),
     )
 
+    app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(id="u-test")
+    app.dependency_overrides[get_supabase_repo] = lambda: _TestNoopRepo()
     app.dependency_overrides[get_research_service] = lambda: fake_service
     try:
         client = TestClient(app)
