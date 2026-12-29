@@ -1,46 +1,43 @@
 # Project Status — ResearchPilot AI
 
-Last Updated: 2026-12-28
+Last Updated: 2026-12-29
 
 ## Current Phase
 
-**Live Cloud Integration — Step 1 of 6: Supabase Configuration** (DB, Storage, RLS, Grants, Auth URLs & Live Backend Connectivity **Verified**; interactive browser signup/email verification test awaits user-approved test email)
+**Full Local + Live Cloud Integration Verified** → Ready for **GitHub Push & Vercel Production Deployment**
 
-1. **Supabase** (project, migrations `001`–`003`, private Storage bucket, Auth redirects, local env, live DB/RPC/Storage/RLS/JWT tests) — **Verified**
-2. **Gemini API** integration — Next
-3. **Tavily API** integration — Pending
-4. **Live end-to-end research validation** (real sources, citations, execution timings vs timeout) — Pending
-5. **GitHub preparation** — Pending
-6. **Vercel deployment** — Pending
+1. **Supabase** (`researchpilot-ai`, migrations `001`–`003`, private Storage bucket, Auth redirects, RLS/grants, live DB/RPC/Storage/Auth tests) — **Verified**
+2. **Gemini API** (`gemini-3.5-flash-lite` structured output + `gemini-embedding-001` 768-dim L2-normalized embeddings + transient `503`/`429` retry) — **Verified**
+3. **Tavily API** (live web search returning real URLs & snippets) — **Verified**
+4. **Live End-to-End Research & RAG Validation** (5-agent LangGraph Web Research, ReportLab PDF export, real PDF upload → pgvector → hybrid vector+FTS+RRF retrieval, cross-user isolation, atomic `3/day` quota) — **Verified**
+5. **GitHub Preparation** — Ready (awaiting user's GitHub remote URL)
+6. **Vercel Deployment** — Ready (follow `docs/DEPLOYMENT.md`)
 
-## Live Supabase Verification Summary (2026-12-28)
+## Live Integration Verification Summary (2026-12-29)
 
-- **Project:** `researchpilot-ai` (Organization: `ResearchPilot`, Region: `ap-south-1` Mumbai, Plan: `FREE`)
-- **Project URL:** `https://eqlmqzygogguejkneksj.supabase.co`
-- **Migrations applied cleanly:**
-  - `supabase/migrations/001_initial_schema.sql`
-  - `supabase/migrations/002_atomic_usage_rpc.sql`
-  - `supabase/migrations/003_api_grants.sql` *(added after live test caught hardened default public-schema ACLs on new Supabase projects)*
-- **Schema verified (22/22 checks):**
-  - Extensions: `vector` (`0.8.2`), `pgcrypto` (`1.3`)
-  - Embedding dimension: `document_chunks.embedding` = `vector(768)`
-  - All 7 tables exist with `RLS_ON` (`profiles`, `research_sessions`, `documents`, `document_chunks`, `research_reports`, `research_messages`, `usage_tracking`)
-  - All 5 functions/RPCs exist (`handle_new_user`, `set_updated_at`, `match_document_chunks`, `search_document_chunks_fts`, `consume_research_quota`)
-  - All 7 indexes exist (including HNSW cosine and GIN FTS)
-- **Storage:** Private bucket `research-documents` (`public: False`, 5 MB limit, 0 public policies). Live probe uploaded, confirmed unauthenticated public GET returned `400`, and cleaned up the probe object.
-- **Auth settings:** `Site URL` = `http://localhost:3000`, Redirect URL = `http://localhost:3000/auth/callback`, Email provider & `Confirm email` enabled, Google OAuth disabled for now.
-- **API Keys compatibility:** Confirmed Supabase's new **Publishable / Secret** key pair works end-to-end with `supabase-py` `2.34.3` and FastAPI JWT verification.
-- **Least-privilege checks:**
-  - `anon`/publishable key blocked from `documents` (`42501`) and `consume_research_quota` (`42501`).
-  - Live FastAPI `/api/v1/health` → `200 OK` (`supabase: true`, `gemini: false`, `tavily: false`).
-  - Live FastAPI `/api/v1/profile` without token → `401`; with invalid Bearer JWT → `401`.
-- **DX fix:** Updated `backend/app/core/config.py` to resolve `backend/.env` relative to the backend directory rather than cwd.
-- **Automated tests:** Backend `pytest -v`: **20 passed** (zero warnings).
+- **Backend `/api/v1/health`:** `200 OK` — `{'gemini': True, 'tavily': True, 'supabase': True}`
+- **Gemini Chat (`gemini-3.5-flash-lite`):** Switched from `gemini-2.5-flash` (deprecated for new API keys) and removed ignored `temperature` param. Structured output ping: `3.00s` (`ok=True`). Added bounded retry/backoff on transient `503`/`UNAVAILABLE`/`429`.
+- **Gemini Embeddings (`gemini-embedding-001`):** `1.16s` → `len=768`, `l2_norm=1.000000`.
+- **Tavily Web Search:** `1.33s` → 3 real web sources with rich snippets.
+- **Live 5-Agent LangGraph Web Research Run:**
+  - Total: **`41.95s`** (including automatic recovery from two transient Gemini `503` spikes; ~`25s` nominal — fits inside both `RESEARCH_TIMEOUT_SECONDS=120` and Vercel `maxDuration=60`).
+  - Per-node timings: `planner` `4.16s`, `retrieval` `2.44s` (12 unique real web sources), `analyst` `23.23s` (with retries), `verifier` `2.52s` (8 supported, 0 unsupported), `writer` `9.60s`.
+  - Grounding: **10 / 12 sources cited (`83%` coverage), `0` invalid citations**.
+  - PDF export: **`8,078 bytes`**, valid `%PDF-`.
+- **Live Supabase Document RAG & Quota Round-Trip (auto-cleaned temp user/doc/storage):**
+  - `handle_new_user` trigger auto-created `profiles` row (`display_name` preserved).
+  - Real 2-page PDF ingestion: `2.77s` → `status=ready`, `pages=2`, `chunks=2`.
+  - Hybrid Vector + FTS + RRF retrieval: `3.97s` → correctly ranked Page 2 first for the limits query.
+  - Cross-user isolation: **`0` hits** returned to another `user_id`.
+  - Atomic quota RPC `[1..4]`: `(True, 1, 2)`, `(True, 2, 1)`, `(True, 3, 0)`, **`(False, 3, 0)`**.
+  - Temp document, Storage object, and test user deleted cleanly.
+- **Automated Tests:**
+  - Backend `pytest -v`: **20 passed** (updated `test_research_api_unconfigured_returns_503` to use `_env_file=None` so tests stay deterministic when `backend/.env` is populated).
+  - Frontend `npm run lint`: **0 errors, 0 warnings**.
+  - Frontend `npm run build`: **13 routes green** (from Phase 6/7).
 
-## Remaining Supabase Check
+## Remaining Manual Step to Go Public
 
-- Interactive browser **signup → email verification → `/auth/callback` → `/dashboard` → refresh persistence** test requires a user-approved test email address (no passwords or OTPs requested in chat).
-
-## Post-v1.0 Backlog
-
-- Cross-encoder reranking, report comparison, academic paper connectors, multi-model support, RAGAS evaluation, LangSmith observability, document retry endpoint, collaborative workspaces, multilingual research.
+1. Create an empty GitHub repository, add remote & push (`git remote add origin <url> && git push -u origin master`).
+2. Follow `docs/DEPLOYMENT.md` to create the two Vercel projects (`backend/` and `frontend/`) and add the production environment variables + Supabase production Redirect URL (`https://<your-frontend-domain>/auth/callback`).
+3. Run one quick browser walkthrough on the live deployed URL (signup → email verification link → `/dashboard` → refresh persistence → web/document research → mobile drawer check).

@@ -33,7 +33,7 @@ ResearchPilot AI deploys as **two separate Vercel projects** from the same GitHu
 | `APP_ENV` | `production` |
 | `CORS_ORIGINS` | `https://<your-frontend-domain>` (comma-separated if multiple) |
 | `GEMINI_API_KEY` | Google AI Studio API key (**secret**) |
-| `GEMINI_CHAT_MODEL` | `gemini-2.5-flash` |
+| `GEMINI_CHAT_MODEL` | `gemini-3.5-flash-lite` |
 | `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` |
 | `GEMINI_EMBEDDING_DIMENSIONS` | `768` |
 | `TAVILY_API_KEY` | Tavily Search API key (**secret**) |

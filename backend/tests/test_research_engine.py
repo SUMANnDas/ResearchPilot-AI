@@ -261,8 +261,10 @@ class _TestNoopRepo:
 
 
 def test_research_api_unconfigured_returns_503() -> None:
+    empty_settings = Settings(_env_file=None, gemini_api_key="", tavily_api_key="")
     app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(id="u-test")
     app.dependency_overrides[get_supabase_repo] = lambda: _TestNoopRepo()
+    app.dependency_overrides[get_research_service] = lambda: ResearchService(empty_settings)
     try:
         client = TestClient(app)
         response = client.post(
