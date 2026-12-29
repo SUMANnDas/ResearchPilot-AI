@@ -2,34 +2,43 @@
 
 Last Updated: 2026-12-29
 
-## Live Production Deployment
+## Live Production URLs
 
 - **Frontend (Vercel):** https://researchpilot-ai-theta.vercel.app
 - **Backend (Vercel Python):** https://researchpilot-ai-api.vercel.app
 - **GitHub Repository:** https://github.com/SUMANnDas/ResearchPilot-AI (`main`)
 - **Supabase Project:** `https://eqlmqzygogguejkneksj.supabase.co` (`researchpilot-ai`, `ap-south-1` Mumbai, Free plan)
 
-## Phase Completion Status
+## All 8 Deployment & Integration Phases
 
-- **Phase 1 — GitHub Publication:** **Verified** (`main` pushed, README rendered, About description saved, zero secret files tracked).
-- **Phase 2 — Backend Vercel Deployment (`researchpilot-ai-api`):** **Verified** (`27s` build, `200 OK` on `/api/v1/health`, `environment: "production"`, `gemini: true`, `tavily: true`, `supabase: true`, `/docs` → `404`, all 5 protected endpoints → `401`, invalid JWT → `401`, security headers active).
-- **Phase 3 — Frontend Vercel Deployment (`researchpilot-ai`):** **Verified** (all 11 routes return `200 OK`, all 5 security headers active, `NEXT_PUBLIC_SITE_URL` set as `Config` to exact assigned origin `https://researchpilot-ai-theta.vercel.app`, backend `CORS_ORIGINS` updated to exact origin only & redeployed — `200` allowed for prod frontend, `400` blocked for `https://evil.example`).
-- **Phase 4 — Supabase Production Auth URLs:** **Action Needed** (browser permission timed out opening `supabase.com`; set `Site URL` to `https://researchpilot-ai-theta.vercel.app` and add `https://researchpilot-ai-theta.vercel.app/auth/callback` while keeping `http://localhost:3000/auth/callback`).
-- **Phase 5 — Google OAuth Configuration:** **Action Needed** (follow Section 2 of `docs/DEPLOYMENT.md` in Google Cloud Console & Supabase → Providers → Google using callback `https://eqlmqzygogguejkneksj.supabase.co/auth/v1/callback`).
-- **Phase 6 — Google Sign-In UI Polish:** **Complete** (branded `GoogleAuthButton` with official multicolor Google mark, loading spinner, cancellation/error handling on `/login` & `/signup`, verified `eslint` 0 errors and `next build` 13 routes green).
-- **Phase 7 — Live Production E2E Walkthrough:** Pending completion of Phases 4 & 5 + user check of `GEMINI_API_KEY` paste in Vercel (`researchpilot-ai-api`).
-- **Phase 8 — Documentation & GitHub Sync:** **Complete** (README, `DEPLOYMENT.md`, and `PROJECT_STATUS.md` updated with live URLs and Google OAuth instructions).
+- **Phase 1 — GitHub Publication:** **Verified** (`main`, clean tree, zero secrets in git history, README rendered, About description saved).
+- **Phase 2 — Backend Vercel (`researchpilot-ai-api`):** **Verified** (`production`, `/api/v1/health` `200 OK` with all 3 integration flags `true`, `/docs` `404`, all 5 protected endpoints `401`, invalid JWT `401`, security headers active).
+- **Phase 3 — Frontend Vercel (`researchpilot-ai`):** **Verified** (all 11 UI routes `200 OK`, all 5 security headers active, exact `CORS_ORIGINS` = `https://researchpilot-ai-theta.vercel.app` allowing prod frontend `200` and blocking `https://evil.example` `400`).
+- **Phase 4 — Supabase Production Auth URLs:** **Verified** (`Site URL` = `https://researchpilot-ai-theta.vercel.app`, Redirect URLs keep `http://localhost:3000/auth/callback` and add `https://researchpilot-ai-theta.vercel.app/auth/callback`).
+- **Phase 5 — Google OAuth:** **Verified** (`/auth/v1/authorize?provider=google` returns `302` → `https://accounts.google.com/...`, exact callback `https://eqlmqzygogguejkneksj.supabase.co/auth/v1/callback`, minimal scopes `email profile`).
+- **Phase 6 — Google Sign-In UI Polish:** **Verified** (branded `GoogleAuthButton`, loading state, cancellation/error banner on `/login` & `/signup`).
+- **Phase 7 — Live Production E2E Suite (11/11 PASSED on `https://researchpilot-ai-api.vercel.app`):**
+  1. `GET /api/v1/profile` → `200` (`display_name` auto-created by `handle_new_user`)
+  2. `GET /api/v1/usage` → `200` (`0 / 3`)
+  3. `POST /api/v1/documents/upload` → `201` in **`6.87s`** (`status: ready`, `pages: 2`, `chunks: 2`)
+  4. Private Storage unauthenticated public GET → **`400`** (blocked)
+  5. Cross-user document ownership check → **`403`** (blocked)
+  6. `POST /api/v1/research/run` (`mode="combined"`) → **`200`** in **`25.57s`** (`13` sources: `11` web + `2` doc, **`12/13` cited = `92%`**, `0` unsupported claims, `0` contradictions)
+  7. `POST /api/v1/research/sessions/{id}/export-pdf` → **`200`**, **`7,839` bytes**, valid `%PDF-`
+  8. `GET /api/v1/sessions` (u1) → **`200`** (`count: 1`)
+  9. Cross-user session isolation check (u2) → **`404`** (isolated)
+  10. `GET /api/v1/usage` after run → **`1 / 3`**
+  11. 4th request daily quota check → **`429`** (`Daily research limit reached (3 requests/day). Please try again tomorrow.`)
+  - Temp storage file and both temp test users cleaned up automatically.
+- **Phase 8 — Documentation & GitHub Sync:** **Complete**.
 
-## Verified Live Integrations (from prior local cloud run)
+## Remaining Human Interactive Checks
 
-- **Gemini (`gemini-3.5-flash-lite` + `gemini-embedding-001`):** chat `3.00s`, 768-dim L2-normalized embedding `1.16s`, transient `503`/`429` retry/backoff verified live.
-- **Tavily Search:** `1.33s` returning real URLs & snippets.
-- **5-Agent LangGraph Web Research:** `41.95s` total (with two `503` retries; ~`25s` nominal), 12 unique sources, 10/12 cited (`83%`), `0` invalid citations, valid `8,078`-byte ReportLab PDF.
-- **Supabase RAG & Atomic Quota:** `handle_new_user` trigger verified, 2-page PDF ingested in `2.77s`, hybrid Vector+FTS+RRF search `3.97s`, cross-user isolation `0` hits, atomic quota `[1..4]` → `(True,1,2), (True,2,1), (True,3,0), (False,3,0)`.
+- Sign in once in a browser using **Continue with Google** (remember: while Google Cloud OAuth is in **Testing** mode, only accounts added under **Test users** can sign in; publish the OAuth app in Google Cloud Console when ready for public Google sign-ins).
+- Spot-check the mobile navigation drawer on a phone or DevTools mobile viewport (`390px`).
 
-## Known Caveats & Next Steps
+## Minor Maintenance Notes (Non-blocking)
 
-1. Double-check `GEMINI_API_KEY` in Vercel → `researchpilot-ai-api` → Settings → Environment Variables (first character may have been dropped during paste).
-2. Complete Supabase Redirect URLs (Phase 4) and Google Cloud OAuth setup (Phase 5).
-3. Run final signed-in production tests (Email signup/verify/refresh, Google Sign-In, live Web + Document + Combined research, PDF export, `429` quota limit, and mobile drawer check).
-4. Optional maintenance: pin Python `3.12` via `backend/.python-version` to silence Vercel's future-default warning.
+- Pin Python `3.12` in `backend/.python-version` to silence Vercel's future default Python version notice.
+- Vercel notes `builds` in `backend/vercel.json` overrides dashboard build settings (works cleanly as deployed).
+- Post-v1.0 backlog: cross-encoder reranking, report comparison, academic paper connectors, multi-model support, RAGAS evaluation, LangSmith tracing, document retry button, collaborative workspaces, multilingual support.
