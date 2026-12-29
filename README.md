@@ -2,7 +2,13 @@
 
 **Intelligent Research. Reliable Evidence.**
 
-ResearchPilot AI is an agentic research and document intelligence platform built with **Next.js**, **FastAPI**, **LangChain**, **LangGraph**, **Google Gemini**, **Tavily**, and **Supabase (PostgreSQL + pgvector + Auth + Storage)**.
+**ResearchPilot AI** (*Intelligent Research. Reliable Evidence.*) is an agentic research and document intelligence platform built with **Next.js**, **FastAPI**, **LangChain**, **LangGraph**, **Google Gemini**, **Tavily**, and **Supabase (PostgreSQL + pgvector + Auth + Storage)**.
+
+## Live Links
+
+- **Web App:** https://researchpilot-ai-theta.vercel.app
+- **API Health:** https://researchpilot-ai-api.vercel.app/api/v1/health
+- **Repository:** https://github.com/SUMANnDas/ResearchPilot-AI
 
 ## Core Research Modes
 

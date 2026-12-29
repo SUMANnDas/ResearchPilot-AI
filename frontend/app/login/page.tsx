@@ -1,22 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { AuthCard } from "@/components/auth-card";
 import { useAuth } from "@/components/auth-provider";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const configured = isSupabaseConfigured();
 
+  const callbackError = searchParams.get("error");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [error, setError] = useState<string | null>(
+    callbackError === "auth_callback_failed"
+      ? "Sign-in could not be completed or was cancelled. Please try again."
+      : null
+  );
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -56,17 +64,24 @@ export default function LoginPage() {
       return;
     }
     setError(null);
-    const supabase = createClient();
-    const redirectBase =
-      process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${redirectBase}/auth/callback?next=/dashboard`,
-      },
-    });
-    if (oauthError) {
-      setError(oauthError.message);
+    setGoogleLoading(true);
+    try {
+      const supabase = createClient();
+      const redirectBase =
+        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${redirectBase}/auth/callback?next=/dashboard`,
+        },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+        setGoogleLoading(false);
+      }
+    } catch {
+      setError("Could not start Google sign-in. Please try again.");
+      setGoogleLoading(false);
     }
   }
 
@@ -96,14 +111,11 @@ export default function LoginPage() {
         </div>
       )}
 
-      <button
-        type="button"
+      <GoogleAuthButton
         onClick={handleGoogleLogin}
+        loading={googleLoading}
         disabled={submitting}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
-      >
-        Continue with Google
-      </button>
+      />
 
       <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
         <span className="h-px flex-1 bg-slate-200" />
@@ -168,5 +180,19 @@ export default function LoginPage() {
         </button>
       </form>
     </AuthCard>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-slate-50">
+          <Loader2 className="h-5 w-5 animate-spin text-indigo-700" />
+        </div>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }
